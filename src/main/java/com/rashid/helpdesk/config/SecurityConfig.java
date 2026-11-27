@@ -36,6 +36,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/login", "/api/tenants/register").permitAll()
                         .requestMatchers("/api/tickets/*/assign").hasAnyRole("ADMIN", "AGENT")
                         .requestMatchers("/api/users", "/api/users/**").hasRole("ADMIN")
+                        .requestMatchers("/api/tickets/*/assign", "/api/tickets/*/status").hasAnyRole("ADMIN", "AGENT")
                         .requestMatchers("/api/tickets/**").authenticated()
                         .anyRequest().authenticated()
                 )

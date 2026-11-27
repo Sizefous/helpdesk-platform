@@ -43,7 +43,7 @@ public class TicketController {
     public TicketResponse get(
             @AuthenticationPrincipal AuthenticatedUser principal,
             @PathVariable UUID ticketId) {
-        return ticketService.getForTenant(principal.tenantId(), ticketId);
+        return ticketService.get(principal.toCaller(), ticketId);
     }
 
     @PatchMapping("/{ticketId}/assign")
@@ -77,6 +77,6 @@ public class TicketController {
             @RequestParam(defaultValue = "desc") String direction) {
         TicketFilter filter = new TicketFilter(status, priority, assignedAgentId, q);
         Pageable pageable = PageRequests.of(page, size, sortBy, direction, SORTABLE_FIELDS);
-        return ticketService.search(principal.tenantId(), filter, pageable);
+        return ticketService.search(principal.toCaller(), filter, pageable);
     }
 }

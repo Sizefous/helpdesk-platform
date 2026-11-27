@@ -1,5 +1,6 @@
 package com.rashid.helpdesk.security;
 
+import com.rashid.helpdesk.enums.Role;
 import com.rashid.helpdesk.support.TestData;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -74,7 +75,7 @@ class JwtAuthenticationFilterTest {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         assertThat(authentication).isNotNull();
         assertThat(authentication.getPrincipal())
-                .isEqualTo(new AuthenticatedUser(userId, tenantId, "jane@acme.com"));
+                .isEqualTo(new AuthenticatedUser(userId, tenantId, "jane@acme.com",  Role.ADMIN));
         assertThat(authentication.getAuthorities())
                 .extracting(GrantedAuthority::getAuthority)
                 .containsExactly("ROLE_ADMIN");

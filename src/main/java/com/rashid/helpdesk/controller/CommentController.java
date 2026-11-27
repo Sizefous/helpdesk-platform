@@ -27,13 +27,13 @@ public class CommentController {
             @PathVariable UUID ticketId,
             @Valid @RequestBody CommentCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(commentService.addComment(principal.tenantId(), ticketId, principal.userId(), request));
+                    .body(commentService.addComment(principal.toCaller(), ticketId, request));
     }
 
     @GetMapping
     public List<CommentResponse> list(
             @AuthenticationPrincipal AuthenticatedUser principal,
             @PathVariable UUID ticketId) {
-        return commentService.listForTicket(principal.tenantId(), ticketId);
+        return commentService.listForTicket(principal.toCaller(), ticketId);
     }
 }

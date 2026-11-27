@@ -13,6 +13,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+import com.rashid.helpdesk.enums.Role;
+
 import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
@@ -47,12 +49,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             UUID userId = jwtService.extractUserId(token);
             UUID tenantId = jwtService.extractTenantId(token);
             String email = jwtService.extractClaimEmail(token);
-            String role = jwtService.extractRole(token);
+            Role role = Role.valueOf(jwtService.extractRole(token));
 
-            AuthenticatedUser principal = new AuthenticatedUser(userId, tenantId, email);
 
-            List<GrantedAuthority> authorities = List.of(new SimpleGrantedAuthority("ROLE_" + role));
+            AuthenticatedUser principal = new AuthenticatedUser(userId, tenantId, email, role);
 
+            List<GrantedAuthority> authorities = List.of(new SimpleGrantedAuthority("ROLE_" + role.name()));
+            
             // credentials = null: we're not storing/checking a password here, the token itself was already verified.
             var authentication = new UsernamePasswordAuthenticationToken(principal, null, authorities);
 

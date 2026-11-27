@@ -1,6 +1,7 @@
 package com.rashid.helpdesk.service.ticket;
 
 import com.rashid.helpdesk.common.BadRequestException;
+import com.rashid.helpdesk.common.Caller;
 import com.rashid.helpdesk.common.NotFoundException;
 import com.rashid.helpdesk.dto.PageResponse;
 import com.rashid.helpdesk.dto.TicketCreateRequest;
@@ -58,9 +59,12 @@ public class TicketServiceImpl implements TicketService {
         return ticketMapper.toResponse(ticket);
     }
 
+    @Override
     @Transactional(readOnly = true)
-    public TicketResponse getForTenant(UUID tenantId, UUID ticketId) {
-        Ticket ticket = findTicketOrThrow(tenantId, ticketId);
+    public TicketResponse get(Caller caller, UUID ticketId) {
+        // A ticket the caller may not see is reported as not found, the same as a missing one.
+        Ticket ticket = ticketRepository.findOne(TicketSpecifications.visibleById(caller, ticketId))
+                .orElseThrow(() -> new NotFoundException("Ticket not found"));
         return ticketMapper.toResponse(ticket);
     }
 
@@ -94,9 +98,9 @@ public class TicketServiceImpl implements TicketService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<TicketResponse> search(UUID tenantId, TicketFilter filter, Pageable pageable) {
+    public PageResponse<TicketResponse> search(Caller caller, TicketFilter filter, Pageable pageable) {
         Page<Ticket> page = ticketRepository.findAll(
-                TicketSpecifications.matching(tenantId, filter), pageable);
+                TicketSpecifications.matching(caller, filter), pageable);
         return PageResponse.from(page.map(ticketMapper::toResponse));
     }
 }

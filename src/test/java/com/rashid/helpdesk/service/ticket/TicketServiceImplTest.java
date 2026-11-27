@@ -1,6 +1,7 @@
 package com.rashid.helpdesk.service.ticket;
 
 import com.rashid.helpdesk.common.BadRequestException;
+import com.rashid.helpdesk.common.Caller;
 import com.rashid.helpdesk.common.NotFoundException;
 import com.rashid.helpdesk.dto.TicketCreateRequest;
 import com.rashid.helpdesk.dto.TicketResponse;
@@ -64,6 +65,8 @@ class TicketServiceImplTest {
     @InjectMocks
     private TicketServiceImpl service;
 
+    private Caller caller;
+
     private Tenant tenant;
     private User customer;
     private User agent;
@@ -75,6 +78,8 @@ class TicketServiceImplTest {
         customer = TestData.user(tenant, Role.CUSTOMER);
         agent = TestData.user(tenant, Role.AGENT);
         ticket = TestData.ticket(tenant, customer);
+        caller = new Caller(tenant.getId(), agent.getId(), Role.AGENT);
+
     }
 
     private TicketResponse responseFor(Ticket t) {
@@ -149,7 +154,7 @@ class TicketServiceImplTest {
         when(ticketMapper.toResponse(ticket)).thenReturn(responseFor(ticket));
         when(ticketMapper.toResponse(second)).thenReturn(responseFor(second));
 
-        PageResponse<TicketResponse> result = service.search(tenant.getId(), filter, pageable);
+        PageResponse<TicketResponse> result = service.search(caller, filter, pageable);
 
         assertThat(result.content())
                 .extracting(TicketResponse::id)
@@ -167,7 +172,7 @@ class TicketServiceImplTest {
                 .thenReturn(Page.empty(pageable));
 
         PageResponse<TicketResponse> result =
-                service.search(tenant.getId(), new TicketFilter(null, null, null, null), pageable);
+                service.search(caller, new TicketFilter(null, null, null, null), pageable);
 
         assertThat(result.content()).isEmpty();
         assertThat(result.totalElements()).isZero();
@@ -178,21 +183,22 @@ class TicketServiceImplTest {
     // ---- getForTenant ----
 
     @Test
-    void getForTenant_ticketInTenant_returnsMappedTicket() {
-        when(ticketRepository.findByIdAndTenantId(ticket.getId(), tenant.getId())).thenReturn(Optional.of(ticket));
+    void get_visibleTicket_returnsMappedTicket() {
+        when(ticketRepository.findOne(ArgumentMatchers.<Specification<Ticket>>any()))
+                .thenReturn(Optional.of(ticket));
         when(ticketMapper.toResponse(ticket)).thenReturn(responseFor(ticket));
 
-        TicketResponse result = service.getForTenant(tenant.getId(), ticket.getId());
+        TicketResponse result = service.get(caller, ticket.getId());
 
         assertThat(result.id()).isEqualTo(ticket.getId());
     }
 
     @Test
-    void getForTenant_ticketOutsideTenant_throwsNotFound() {
-        UUID otherTenantId = UUID.randomUUID();
-        when(ticketRepository.findByIdAndTenantId(ticket.getId(), otherTenantId)).thenReturn(Optional.empty());
+    void get_ticketNotVisibleToCaller_throwsNotFound() {
+        when(ticketRepository.findOne(ArgumentMatchers.<Specification<Ticket>>any()))
+                .thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.getForTenant(otherTenantId, ticket.getId()))
+        assertThatThrownBy(() -> service.get(caller, ticket.getId()))
                 .isInstanceOf(NotFoundException.class);
 
         verifyNoInteractions(ticketMapper);

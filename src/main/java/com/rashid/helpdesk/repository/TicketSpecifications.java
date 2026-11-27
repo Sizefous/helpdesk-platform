@@ -1,5 +1,6 @@
 package com.rashid.helpdesk.repository;
 
+import com.rashid.helpdesk.common.Caller;
 import com.rashid.helpdesk.dto.TicketFilter;
 import com.rashid.helpdesk.entity.Ticket;
 import com.rashid.helpdesk.enums.TicketPriority;
@@ -15,18 +16,35 @@ public final class TicketSpecifications {
     private TicketSpecifications() {
     }
 
-    /**
-     * The only public entry point. The tenant condition is always the first predicate
-     * and is mandatory, so a search can never run without tenant scoping.
+        /**
+     * The only public entry points. Both go through visibleTo, so tenant scoping and the
+     * customer restriction cannot be skipped.
      */
-    public static Specification<Ticket> matching(UUID tenantId, TicketFilter filter) {
-        Objects.requireNonNull(tenantId, "tenantId is required");
-
-        return Specification.where(forTenant(tenantId))
+    public static Specification<Ticket> matching(Caller caller, TicketFilter filter) {
+        return visibleTo(caller)
                 .and(hasStatus(filter.status()))
                 .and(hasPriority(filter.priority()))
                 .and(assignedTo(filter.assignedAgentId()))
                 .and(subjectContains(filter.q()));
+    }
+
+    public static Specification<Ticket> visibleById(Caller caller, UUID ticketId) {
+        return visibleTo(caller).and(hasId(ticketId));
+    }
+
+    // Tenant is mandatory for everyone. Customers additionally see only tickets they created.
+    private static Specification<Ticket> visibleTo(Caller caller) {
+        Objects.requireNonNull(caller, "caller is required");
+        Specification<Ticket> spec = Specification.where(forTenant(caller.tenantId()));
+        return caller.isCustomer() ? spec.and(createdBy(caller.userId())) : spec;
+    }
+
+    private static Specification<Ticket> createdBy(UUID userId) {
+        return (root, query, cb) -> cb.equal(root.get("createdBy").get("id"), userId);
+    }
+
+    private static Specification<Ticket> hasId(UUID ticketId) {
+        return (root, query, cb) -> cb.equal(root.get("id"), ticketId);
     }
 
     private static Specification<Ticket> forTenant(UUID tenantId) {

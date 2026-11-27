@@ -1,5 +1,6 @@
 package com.rashid.helpdesk.service.ticket;
 
+import com.rashid.helpdesk.common.Caller;
 import com.rashid.helpdesk.dto.PageResponse;
 import com.rashid.helpdesk.dto.TicketCreateRequest;
 import com.rashid.helpdesk.dto.TicketFilter;
@@ -15,12 +16,12 @@ public interface TicketService {
 
     TicketResponse create(UUID tenantId, UUID createdByUserId, TicketCreateRequest request);
 
-    TicketResponse getForTenant(UUID tenantId, UUID ticketId);
 
     TicketResponse assign(UUID tenantId, UUID ticketId, UUID agentUserId);
 
     TicketResponse updateStatus(UUID tenantId, UUID ticketId, TicketStatus status);
 
-        PageResponse<TicketResponse> search(UUID tenantId, TicketFilter filter, Pageable pageable);
+    PageResponse<TicketResponse> search(Caller caller, TicketFilter filter, Pageable pageable);
 
+    TicketResponse get(Caller caller, UUID ticketId);
 }

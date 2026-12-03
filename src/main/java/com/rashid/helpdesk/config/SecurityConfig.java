@@ -1,6 +1,7 @@
 package com.rashid.helpdesk.config;
 
 import com.rashid.helpdesk.security.JwtAuthenticationFilter;
+import com.rashid.helpdesk.security.RestAccessDeniedHandler;
 import com.rashid.helpdesk.security.RestAuthenticationEntryPoint;
 
 import lombok.RequiredArgsConstructor;
@@ -23,7 +24,8 @@ public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final UserDetailsService userDetailsService;
     private final PasswordEncoder passwordEncoder;
-        private final RestAuthenticationEntryPoint restAuthenticationEntryPoint;
+    private final RestAuthenticationEntryPoint restAuthenticationEntryPoint;
+    private final RestAccessDeniedHandler restAccessDeniedHandler;
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
@@ -38,10 +40,12 @@ public class SecurityConfig {
                         .requestMatchers("/api/users", "/api/users/**").hasRole("ADMIN")
                         .requestMatchers("/api/tickets/*/assign", "/api/tickets/*/status").hasAnyRole("ADMIN", "AGENT")
                         .requestMatchers("/api/tickets/**").authenticated()
-                        .anyRequest().authenticated()
+                        .requestMatchers("/error").permitAll().anyRequest().authenticated()
                 )
 
-                .exceptionHandling(ex -> ex.authenticationEntryPoint(restAuthenticationEntryPoint))
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint(restAuthenticationEntryPoint)
+                        .accessDeniedHandler(restAccessDeniedHandler))
                 // Insert our filter to run before Spring's default username/password filter.
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 

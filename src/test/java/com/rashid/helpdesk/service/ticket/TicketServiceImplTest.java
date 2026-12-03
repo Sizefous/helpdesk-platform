@@ -23,10 +23,10 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 import com.rashid.helpdesk.dto.PageResponse;
 import com.rashid.helpdesk.dto.TicketFilter;
@@ -36,8 +36,10 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 import static org.mockito.ArgumentMatchers.eq;
+import com.rashid.helpdesk.common.ConflictException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -89,7 +91,7 @@ class TicketServiceImplTest {
                 t.getCreatedBy().getId(), t.getCreatedBy().getFullName(),
                 assigned != null ? assigned.getId() : null,
                 assigned != null ? assigned.getFullName() : null,
-                t.getCreatedAt(), t.getUpdatedAt());
+                t.getCreatedAt(), t.getUpdatedAt(), t.getVersion());
     }
 
     // ---- create ----
@@ -206,24 +208,12 @@ class TicketServiceImplTest {
 
     // ---- assign ----
 
-    @Test
-    void assign_validTicketAndAgent_setsAssignedAgent() {
-        when(ticketRepository.findByIdAndTenantId(ticket.getId(), tenant.getId())).thenReturn(Optional.of(ticket));
-          when(userRepository.findByIdAndTenantId(agent.getId(), tenant.getId())).thenReturn(Optional.of(agent));
-        when(ticketMapper.toResponse(ticket)).thenAnswer(inv -> responseFor(ticket));
-
-        TicketResponse result = service.assign(tenant.getId(), ticket.getId(), agent.getId());
-
-        // assign() relies on JPA dirty checking, so assert on the entity state, not on save().
-        assertThat(ticket.getAssignedAgent()).isSameAs(agent);
-        assertThat(result.assignedAgentId()).isEqualTo(agent.getId());
-    }
 
     @Test
     void assign_ticketOutsideTenant_throwsNotFoundWithoutLookingUpAgent() {
         when(ticketRepository.findByIdAndTenantId(ticket.getId(), tenant.getId())).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.assign(tenant.getId(), ticket.getId(), agent.getId()))
+        assertThatThrownBy(() -> service.assign(tenant.getId(), ticket.getId(), customer.getId() , 0L))
                 .isInstanceOf(NotFoundException.class);
 
         verifyNoInteractions(userRepository);
@@ -234,7 +224,7 @@ class TicketServiceImplTest {
         when(ticketRepository.findByIdAndTenantId(ticket.getId(), tenant.getId())).thenReturn(Optional.of(ticket));
         when(userRepository.findByIdAndTenantId(agent.getId(), tenant.getId())).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.assign(tenant.getId(), ticket.getId(), agent.getId()))
+        assertThatThrownBy(() -> service.assign(tenant.getId(), ticket.getId(), agent.getId(), 0L))
                 .isInstanceOf(NotFoundException.class);
 
         assertThat(ticket.getAssignedAgent()).isNull();
@@ -242,22 +232,12 @@ class TicketServiceImplTest {
 
     // ---- updateStatus ----
 
-    @Test
-    void updateStatus_validTicket_changesStatus() {
-        when(ticketRepository.findByIdAndTenantId(ticket.getId(), tenant.getId())).thenReturn(Optional.of(ticket));
-        when(ticketMapper.toResponse(ticket)).thenAnswer(inv -> responseFor(ticket));
-
-        TicketResponse result = service.updateStatus(tenant.getId(), ticket.getId(), TicketStatus.IN_PROGRESS);
-
-        assertThat(ticket.getStatus()).isEqualTo(TicketStatus.IN_PROGRESS);
-        assertThat(result.status()).isEqualTo(TicketStatus.IN_PROGRESS);
-    }
 
     @Test
     void updateStatus_ticketOutsideTenant_throwsNotFound() {
         when(ticketRepository.findByIdAndTenantId(ticket.getId(), tenant.getId())).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.updateStatus(tenant.getId(), ticket.getId(), TicketStatus.CLOSED))
+        assertThatThrownBy(() -> service.updateStatus(tenant.getId(), ticket.getId(), TicketStatus.CLOSED, 0L))
                 .isInstanceOf(NotFoundException.class);
 
         assertThat(ticket.getStatus()).isEqualTo(TicketStatus.OPEN);
@@ -270,7 +250,7 @@ class TicketServiceImplTest {
         // a scoped lookup finds nothing for a user who belongs to a different tenant
         when(userRepository.findByIdAndTenantId(agent.getId(), tenant.getId())).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.assign(tenant.getId(), ticket.getId(), agent.getId()))
+        assertThatThrownBy(() -> service.assign(tenant.getId(), ticket.getId(), agent.getId(), 0L))
                 .isInstanceOf(NotFoundException.class);
 
         assertThat(ticket.getAssignedAgent()).isNull();
@@ -283,9 +263,68 @@ class TicketServiceImplTest {
         when(ticketRepository.findByIdAndTenantId(ticket.getId(), tenant.getId())).thenReturn(Optional.of(ticket));
         when(userRepository.findByIdAndTenantId(customer.getId(), tenant.getId())).thenReturn(Optional.of(customer));
 
-        assertThatThrownBy(() -> service.assign(tenant.getId(), ticket.getId(), customer.getId()))
+        assertThatThrownBy(() -> service.assign(tenant.getId(), ticket.getId(), customer.getId() , 0L))
                 .isInstanceOf(BadRequestException.class);
 
         assertThat(ticket.getAssignedAgent()).isNull();
     }
+
+    @Test
+    void assign_validTicketAndAgent_setsAssignedAgentAndFlushes() {
+        when(ticketRepository.findByIdAndTenantId(ticket.getId(), tenant.getId())).thenReturn(Optional.of(ticket));
+        when(userRepository.findByIdAndTenantId(agent.getId(), tenant.getId())).thenReturn(Optional.of(agent));
+        when(ticketRepository.saveAndFlush(ticket)).thenReturn(ticket);
+        when(ticketMapper.toResponse(ticket)).thenAnswer(inv -> responseFor(ticket));
+
+        TicketResponse result = service.assign(tenant.getId(), ticket.getId(), agent.getId(), 0L);
+
+        assertThat(ticket.getAssignedAgent()).isSameAs(agent);
+        assertThat(result.assignedAgentId()).isEqualTo(agent.getId());
+    }
+
+    @Test
+    void assign_staleVersion_throwsConflictBeforeTouchingAnythingElse() {
+        when(ticketRepository.findByIdAndTenantId(ticket.getId(), tenant.getId())).thenReturn(Optional.of(ticket));
+
+        assertThatThrownBy(() -> service.assign(tenant.getId(), ticket.getId(), agent.getId(), 5L))
+                .isInstanceOf(ConflictException.class);
+
+        assertThat(ticket.getAssignedAgent()).isNull();
+        verifyNoInteractions(userRepository);
+        verify(ticketRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void updateStatus_matchingVersion_changesStatusAndFlushes() {
+        when(ticketRepository.findByIdAndTenantId(ticket.getId(), tenant.getId())).thenReturn(Optional.of(ticket));
+        when(ticketRepository.saveAndFlush(ticket)).thenReturn(ticket);
+        when(ticketMapper.toResponse(ticket)).thenAnswer(inv -> responseFor(ticket));
+
+        TicketResponse result = service.updateStatus(tenant.getId(), ticket.getId(), TicketStatus.IN_PROGRESS, 0L);
+
+        assertThat(ticket.getStatus()).isEqualTo(TicketStatus.IN_PROGRESS);
+        assertThat(result.status()).isEqualTo(TicketStatus.IN_PROGRESS);
+    }
+
+    @Test
+    void updateStatus_staleVersion_throwsConflictAndKeepsStatus() {
+        when(ticketRepository.findByIdAndTenantId(ticket.getId(), tenant.getId())).thenReturn(Optional.of(ticket));
+
+        assertThatThrownBy(() -> service.updateStatus(tenant.getId(), ticket.getId(), TicketStatus.CLOSED, 5L))
+                .isInstanceOf(ConflictException.class);
+
+        assertThat(ticket.getStatus()).isEqualTo(TicketStatus.OPEN);
+        verify(ticketRepository, never()).saveAndFlush(any());
+    }
+
+        @Test
+    void updateStatus_databaseRejectsStaleWrite_exceptionIsNotSwallowed() {
+        when(ticketRepository.findByIdAndTenantId(ticket.getId(), tenant.getId())).thenReturn(Optional.of(ticket));
+        when(ticketRepository.saveAndFlush(ticket))
+                .thenThrow(new ObjectOptimisticLockingFailureException(Ticket.class, ticket.getId()));
+
+        assertThatThrownBy(() -> service.updateStatus(tenant.getId(), ticket.getId(), TicketStatus.CLOSED, 0L))
+                .isInstanceOf(ObjectOptimisticLockingFailureException.class);
+    }
+
 }

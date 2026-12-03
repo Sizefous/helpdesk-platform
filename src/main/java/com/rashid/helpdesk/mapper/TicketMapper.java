@@ -23,7 +23,8 @@ public class TicketMapper {
                 agent != null ? agent.getId() : null,
                 agent != null ? agent.getFullName() : null,
                 ticket.getCreatedAt(),
-                ticket.getUpdatedAt()
+                ticket.getUpdatedAt(),
+                ticket.getVersion()
         );
     }
 }

@@ -17,6 +17,7 @@ public record TicketResponse(
         UUID assignedAgentId,
         String assignedAgentName,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        Long version
 ) {
 }

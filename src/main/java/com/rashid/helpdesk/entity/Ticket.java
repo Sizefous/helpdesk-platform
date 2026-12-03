@@ -51,6 +51,9 @@ public class Ticket {
     @JoinColumn(name = "assigned_agent_id")
     private User assignedAgent;
 
+    @Version
+    private Long version;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 

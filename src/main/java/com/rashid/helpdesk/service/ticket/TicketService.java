@@ -16,11 +16,10 @@ public interface TicketService {
 
     TicketResponse create(UUID tenantId, UUID createdByUserId, TicketCreateRequest request);
 
+    TicketResponse assign(UUID tenantId, UUID ticketId, UUID agentUserId, Long expectedVersion);
 
-    TicketResponse assign(UUID tenantId, UUID ticketId, UUID agentUserId);
-
-    TicketResponse updateStatus(UUID tenantId, UUID ticketId, TicketStatus status);
-
+    TicketResponse updateStatus(UUID tenantId, UUID ticketId, TicketStatus status, Long expectedVersion);
+    
     PageResponse<TicketResponse> search(Caller caller, TicketFilter filter, Pageable pageable);
 
     TicketResponse get(Caller caller, UUID ticketId);

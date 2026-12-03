@@ -5,6 +5,9 @@ import java.util.UUID;
 
 public record TicketAssignRequest(
         @NotNull
-        UUID agentUserId
+        UUID agentUserId,
+
+        @NotNull
+        Long version
 ) {
 }

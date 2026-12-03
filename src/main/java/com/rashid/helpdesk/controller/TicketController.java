@@ -51,7 +51,7 @@ public class TicketController {
             @AuthenticationPrincipal AuthenticatedUser principal,
             @PathVariable UUID ticketId,
             @Valid @RequestBody TicketAssignRequest request) {
-        return ticketService.assign(principal.tenantId(), ticketId, request.agentUserId());
+        return ticketService.assign(principal.tenantId(), ticketId, request.agentUserId(), request.version());  
     }
 
     @PatchMapping("/{ticketId}/status")
@@ -59,7 +59,7 @@ public class TicketController {
             @AuthenticationPrincipal AuthenticatedUser principal,
             @PathVariable UUID ticketId,
             @Valid @RequestBody TicketStatusUpdateRequest request) {
-        return ticketService.updateStatus(principal.tenantId(), ticketId, request.status());
+        return ticketService.updateStatus(principal.tenantId(), ticketId, request.status(), request.version());   
     }
 
         private static final Set<String> SORTABLE_FIELDS = Set.of("createdAt", "updatedAt");

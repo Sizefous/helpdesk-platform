@@ -2,6 +2,7 @@ package com.rashid.helpdesk.service.ticket;
 
 import com.rashid.helpdesk.common.BadRequestException;
 import com.rashid.helpdesk.common.Caller;
+import com.rashid.helpdesk.common.ConflictException;
 import com.rashid.helpdesk.common.NotFoundException;
 import com.rashid.helpdesk.dto.PageResponse;
 import com.rashid.helpdesk.dto.TicketCreateRequest;
@@ -26,6 +27,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -70,8 +72,9 @@ public class TicketServiceImpl implements TicketService {
 
     @Override
     @Transactional
-    public TicketResponse assign(UUID tenantId, UUID ticketId, UUID agentUserId) {
+    public TicketResponse assign(UUID tenantId, UUID ticketId, UUID agentUserId, Long expectedVersion) {
         Ticket ticket = findTicketOrThrow(tenantId, ticketId);
+        checkVersion(ticket, expectedVersion);
 
         User agent = userRepository.findByIdAndTenantId(agentUserId, tenantId)
                 .orElseThrow(() -> new NotFoundException("Agent not found"));
@@ -81,14 +84,24 @@ public class TicketServiceImpl implements TicketService {
         }
 
         ticket.setAssignedAgent(agent);
-        return ticketMapper.toResponse(ticket);
+        // Flush now, so the response carries the bumped version and the real updatedAt.
+        return ticketMapper.toResponse(ticketRepository.saveAndFlush(ticket));
     }
 
+    @Override
     @Transactional
-    public TicketResponse updateStatus(UUID tenantId, UUID ticketId, TicketStatus status) {
+    public TicketResponse updateStatus(UUID tenantId, UUID ticketId, TicketStatus status, Long expectedVersion) {
         Ticket ticket = findTicketOrThrow(tenantId, ticketId);
+        checkVersion(ticket, expectedVersion);
+
         ticket.setStatus(status);
-        return ticketMapper.toResponse(ticket);
+        return ticketMapper.toResponse(ticketRepository.saveAndFlush(ticket));
+    }
+
+    private void checkVersion(Ticket ticket, Long expectedVersion) {
+        if (!Objects.equals(ticket.getVersion(), expectedVersion)) {
+            throw new ConflictException("The ticket was modified by someone else. Reload it and try again");
+        }
     }
 
     private Ticket findTicketOrThrow(UUID tenantId, UUID ticketId) {

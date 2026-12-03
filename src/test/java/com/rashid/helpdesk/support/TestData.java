@@ -53,6 +53,7 @@ public final class TestData {
                 .createdBy(createdBy)
                 .createdAt(Instant.now())
                 .updatedAt(Instant.now())
+                .version(0L)
                 .build();
     }
 }

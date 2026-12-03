@@ -30,6 +30,7 @@ class TicketMapperTest {
         assertThat(response.createdByName()).isEqualTo(customer.getFullName());
         assertThat(response.assignedAgentId()).isNull();
         assertThat(response.assignedAgentName()).isNull();
+        assertThat(response.version()).isEqualTo(ticket.getVersion());
     }
 
     @Test
